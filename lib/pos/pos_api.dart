@@ -93,6 +93,131 @@ class PosProduct {
   }
 }
 
+class StockItem {
+  const StockItem({
+    required this.productId,
+    required this.barcode,
+    required this.name,
+    required this.stock,
+    required this.minStock,
+    required this.unit,
+    required this.isLowStock,
+  });
+
+  final String productId;
+  final String barcode;
+  final String name;
+  final double stock;
+  final double minStock;
+  final String unit;
+  final bool isLowStock;
+
+  factory StockItem.fromJson(Map<String, dynamic> json) {
+    return StockItem(
+      productId: _stringValue(json['product_id']),
+      barcode: _stringValue(json['barcode']),
+      name: _stringValue(json['name']),
+      stock: _numberValue(json['stock']),
+      minStock: _numberValue(json['min_stock']),
+      unit: _stringValue(json['unit']),
+      isLowStock: json['is_low_stock'] == true,
+    );
+  }
+}
+
+class StockLogItem {
+  const StockLogItem({
+    required this.id,
+    required this.productId,
+    required this.changeType,
+    required this.quantityChange,
+    required this.previousStock,
+    required this.newStock,
+    required this.note,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String productId;
+  final String changeType;
+  final double quantityChange;
+  final double previousStock;
+  final double newStock;
+  final String? note;
+  final DateTime? createdAt;
+
+  factory StockLogItem.fromJson(Map<String, dynamic> json) {
+    return StockLogItem(
+      id: _stringValue(json['id']),
+      productId: _stringValue(json['product_id']),
+      changeType: _stringValue(json['change_type']),
+      quantityChange: _numberValue(json['quantity_change']),
+      previousStock: _numberValue(json['previous_stock']),
+      newStock: _numberValue(json['new_stock']),
+      note: json['note'] is String ? json['note'] as String : null,
+      createdAt: _dateValue(json['created_at']),
+    );
+  }
+}
+
+class TransactionRecord {
+  const TransactionRecord({
+    required this.id,
+    required this.number,
+    required this.total,
+    required this.paymentAmount,
+    required this.changeAmount,
+    required this.paymentMethod,
+    required this.cashierName,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String number;
+  final double total;
+  final double paymentAmount;
+  final double changeAmount;
+  final String paymentMethod;
+  final String cashierName;
+  final DateTime? createdAt;
+
+  factory TransactionRecord.fromJson(Map<String, dynamic> json) {
+    final cashier = json['cashier'];
+    return TransactionRecord(
+      id: _stringValue(json['id']),
+      number: _stringValue(json['transaction_number']),
+      total: _numberValue(json['total']),
+      paymentAmount: _numberValue(json['payment_amount']),
+      changeAmount: _numberValue(json['change_amount']),
+      paymentMethod: _stringValue(json['payment_method']),
+      cashierName: cashier is Map
+          ? _stringValue(cashier['full_name'])
+          : '',
+      createdAt: _dateValue(json['created_at']),
+    );
+  }
+}
+
+class TodaySalesSummary {
+  const TodaySalesSummary({
+    required this.totalTransactions,
+    required this.totalItems,
+    required this.totalSales,
+  });
+
+  final int totalTransactions;
+  final double totalItems;
+  final double totalSales;
+
+  factory TodaySalesSummary.fromJson(Map<String, dynamic> json) {
+    return TodaySalesSummary(
+      totalTransactions: _intValue(json['total_transactions'], fallback: 0),
+      totalItems: _numberValue(json['total_items']),
+      totalSales: _numberValue(json['total_sales']),
+    );
+  }
+}
+
 abstract interface class CashierApi {
   Future<OperatorSession?> restoreSession();
 
@@ -106,6 +231,38 @@ abstract interface class CashierApi {
     required String paymentMethod,
     required String clientTransactionId,
   });
+
+  Future<PosProduct> createProduct({
+    required String barcode,
+    required String name,
+    required double price,
+    required double stock,
+    required String category,
+  });
+
+  Future<PosProduct> updateProduct({
+    required String id,
+    required String barcode,
+    required String name,
+    required double price,
+    required String category,
+    required bool isActive,
+  });
+
+  Future<void> deleteProduct(String id);
+
+  Future<List<StockItem>> stockItems();
+
+  Future<Map<String, dynamic>> adjustStock({
+    required String productId,
+    required String changeType,
+    required double quantity,
+    String? note,
+  });
+
+  Future<List<TransactionRecord>> transactions();
+
+  Future<TodaySalesSummary> todaySummary();
 
   Future<void> logout();
 
@@ -251,6 +408,117 @@ class PosApiClient implements CashierApi {
       },
     );
     return _mapValue(envelope['data']);
+  }
+
+  @override
+  Future<PosProduct> createProduct({
+    required String barcode,
+    required String name,
+    required double price,
+    required double stock,
+    required String category,
+  }) async {
+    final envelope = await _request(
+      'POST',
+      '/products',
+      body: {
+        'barcode': barcode,
+        'name': name,
+        'price': price,
+        'stock': stock,
+        'category': category,
+      },
+    );
+    return PosProduct.fromJson(_mapValue(envelope['data']));
+  }
+
+  @override
+  Future<PosProduct> updateProduct({
+    required String id,
+    required String barcode,
+    required String name,
+    required double price,
+    required String category,
+    required bool isActive,
+  }) async {
+    final envelope = await _request(
+      'PATCH',
+      '/products/$id',
+      body: {
+        'barcode': barcode,
+        'name': name,
+        'price': price,
+        'category': category,
+        'is_active': isActive,
+      },
+    );
+    return PosProduct.fromJson(_mapValue(envelope['data']));
+  }
+
+  @override
+  Future<void> deleteProduct(String id) async {
+    await _request('DELETE', '/products/$id');
+  }
+
+  @override
+  Future<List<StockItem>> stockItems() async {
+    final envelope = await _request('GET', '/stock');
+    final rows = envelope['data'];
+    if (rows is! List) {
+      throw const PosApiException('Format data stok dari server salah.');
+    }
+    return rows.map((row) => StockItem.fromJson(_mapValue(row))).toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> adjustStock({
+    required String productId,
+    required String changeType,
+    required double quantity,
+    String? note,
+  }) async {
+    final envelope = await _request(
+      'POST',
+      '/stock/adjustments',
+      body: {
+        'product_id': productId,
+        'change_type': changeType,
+        'quantity': quantity,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      },
+    );
+    return _mapValue(envelope['data']);
+  }
+
+  @override
+  Future<List<TransactionRecord>> transactions() async {
+    final result = <TransactionRecord>[];
+    var page = 1;
+    var totalPages = 1;
+    do {
+      final envelope = await _request(
+        'GET',
+        '/transactions',
+        query: {'page': '$page', 'page_size': '100'},
+      );
+      final rows = envelope['data'];
+      final meta = _mapValue(envelope['meta']);
+      if (rows is! List) {
+        throw const PosApiException('Format riwayat transaksi salah.');
+      }
+      result.addAll(
+        rows.map((row) => TransactionRecord.fromJson(_mapValue(row))),
+      );
+      totalPages = _intValue(meta['total_pages'], fallback: 1);
+      page++;
+    } while (page <= totalPages);
+    return result;
+  }
+
+  @override
+  Future<TodaySalesSummary> todaySummary() async {
+    final envelope = await _request('GET', '/transactions/summary/today');
+    return TodaySalesSummary.fromJson(_mapValue(envelope['data']));
   }
 
   @override
@@ -446,4 +714,9 @@ double _numberValue(Object? value) {
 int _intValue(Object? value, {required int fallback}) {
   if (value is int) return value;
   return fallback;
+}
+
+DateTime? _dateValue(Object? value) {
+  if (value is! String || value.isEmpty) return null;
+  return DateTime.tryParse(value)?.toLocal();
 }

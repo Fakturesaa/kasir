@@ -155,5 +155,65 @@ class FakeCashierApi implements CashierApi {
   ];
 
   @override
+  Future<PosProduct> createProduct({
+    required String barcode,
+    required String name,
+    required double price,
+    required double stock,
+    required String category,
+  }) async => PosProduct(
+    id: 'created-product',
+    name: name,
+    category: category,
+    barcode: barcode,
+    price: price,
+    stock: stock,
+    icon: Icons.inventory_2_outlined,
+  );
+
+  @override
+  Future<PosProduct> updateProduct({
+    required String id,
+    required String barcode,
+    required String name,
+    required double price,
+    required String category,
+    required bool isActive,
+  }) async => PosProduct(
+    id: id,
+    name: name,
+    category: category,
+    barcode: barcode,
+    price: price,
+    stock: 30,
+    icon: Icons.inventory_2_outlined,
+  );
+
+  @override
+  Future<void> deleteProduct(String id) async {}
+
+  @override
+  Future<List<StockItem>> stockItems() async => const [];
+
+  @override
+  Future<Map<String, dynamic>> adjustStock({
+    required String productId,
+    required String changeType,
+    required double quantity,
+    String? note,
+  }) async => const {};
+
+  @override
+  Future<List<TransactionRecord>> transactions() async => const [];
+
+  @override
+  Future<TodaySalesSummary> todaySummary() async =>
+      const TodaySalesSummary(
+        totalTransactions: 0,
+        totalItems: 0,
+        totalSales: 0,
+      );
+
+  @override
   Future<OperatorSession?> restoreSession() async => currentSession;
 }

@@ -345,16 +345,76 @@ class _PosShellState extends State<PosShell> {
   int selectedNav = 0;
   final List<CartItem> cart = [];
   List<PosProduct> products = [];
+  List<StockItem> stockItems = [];
+  List<TransactionRecord> transactions = [];
+  TodaySalesSummary todaySummary = const TodaySalesSummary(
+    totalTransactions: 0,
+    totalItems: 0,
+    totalSales: 0,
+  );
   final searchController = TextEditingController();
   String selectedCategory = 'Semua';
   bool loadingProducts = true;
   String? productsError;
+  bool loadingStock = false;
+  bool loadingTransactions = false;
+  String? stockError;
+  String? transactionsError;
   String? paymentAttemptId;
 
   @override
   void initState() {
     super.initState();
     _loadProducts();
+  }
+
+  Future<void> _loadStock() async {
+    setState(() {
+      loadingStock = true;
+      stockError = null;
+    });
+    try {
+      final result = await widget.api.stockItems();
+      if (mounted) setState(() => stockItems = result);
+    } on PosApiException catch (error) {
+      if (error.sessionExpired) {
+        await widget.onSessionExpired();
+      } else if (mounted) {
+        setState(() => stockError = error.message);
+      }
+    } on Exception catch (error) {
+      if (mounted) setState(() => stockError = error.toString());
+    } finally {
+      if (mounted) setState(() => loadingStock = false);
+    }
+  }
+
+  Future<void> _loadTransactions() async {
+    setState(() {
+      loadingTransactions = true;
+      transactionsError = null;
+    });
+    try {
+      final results = await Future.wait([
+        widget.api.transactions(),
+        widget.api.todaySummary(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        transactions = results[0] as List<TransactionRecord>;
+        todaySummary = results[1] as TodaySalesSummary;
+      });
+    } on PosApiException catch (error) {
+      if (error.sessionExpired) {
+        await widget.onSessionExpired();
+      } else if (mounted) {
+        setState(() => transactionsError = error.message);
+      }
+    } on Exception catch (error) {
+      if (mounted) setState(() => transactionsError = error.toString());
+    } finally {
+      if (mounted) setState(() => loadingTransactions = false);
+    }
   }
 
   Future<void> _loadProducts() async {
@@ -430,6 +490,16 @@ class _PosShellState extends State<PosShell> {
     super.dispose();
   }
 
+  void _selectNav(int index) {
+    setState(() => selectedNav = index);
+    if (index == 2 && !loadingStock && stockItems.isEmpty) {
+      unawaited(_loadStock());
+    }
+    if (index == 3 && !loadingTransactions && transactions.isEmpty) {
+      unawaited(_loadTransactions());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.sizeOf(context).width >= 900;
@@ -441,9 +511,13 @@ class _PosShellState extends State<PosShell> {
       (Icons.receipt_long_outlined, 'Transaksi'),
     ];
 
-    final content = selectedNav == 0
-        ? _buildCashier(context)
-        : _buildPlaceholder(selectedNav, navItems[selectedNav].$2);
+    final content = switch (selectedNav) {
+      0 => _buildCashier(context),
+      1 => _buildProductsPage(context),
+      2 => _buildStockPage(context),
+      3 => _buildTransactionsPage(context),
+      _ => _buildCashier(context),
+    };
 
     if (!isWide) {
       return Scaffold(
@@ -474,7 +548,7 @@ class _PosShellState extends State<PosShell> {
         body: content,
         bottomNavigationBar: NavigationBar(
           selectedIndex: selectedNav,
-          onDestinationSelected: (index) => setState(() => selectedNav = index),
+          onDestinationSelected: _selectNav,
           destinations: [
             for (final item in navItems)
               NavigationDestination(icon: Icon(item.$1), label: item.$2),
@@ -546,7 +620,7 @@ class _PosShellState extends State<PosShell> {
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
-                  onTap: () => setState(() => selectedNav = i),
+                  onTap: () => _selectNav(i),
                   child: Container(
                     height: 46,
                     padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1139,41 +1213,663 @@ class _PosShellState extends State<PosShell> {
     );
   }
 
-  Widget _buildPlaceholder(int index, String title) {
-    final descriptions = [
-      '',
-      'Kelola katalog, harga, dan status produk.',
-      'Pantau mutasi dan stok minimum.',
-      'Cari serta tinjau riwayat penjualan.',
-    ];
+  Widget _buildProductsPage(BuildContext context) {
+    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(isWide ? 26 : 16, 20, isWide ? 26 : 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Produk',
+                  style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
+                ),
+              ),
+              if (widget.session.role == 'ADMIN')
+                FilledButton.icon(
+                  onPressed: () => _openProductDialog(context),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Tambah produk'),
+                ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: 'Muat ulang',
+                onPressed: _loadProducts,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Kelola katalog, harga, kategori, dan status produk.',
+            style: TextStyle(color: Colors.blueGrey.shade600),
+          ),
+          const SizedBox(height: 18),
+          Expanded(
+            child: loadingProducts
+                ? const Center(child: CircularProgressIndicator())
+                : productsError != null
+                ? _buildPageError(productsError!, _loadProducts)
+                : products.isEmpty
+                ? const Center(child: Text('Belum ada produk aktif.'))
+                : ListView.separated(
+                    itemCount: products.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final product = products[index];
+                      return Card(
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: const Color(0xFFEAF3FB),
+                            child: Icon(product.icon, color: const Color(0xFF1769AA)),
+                          ),
+                          title: Text(
+                            product.name,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          subtitle: Text(
+                            '${product.category} · ${product.barcode}',
+                          ),
+                          trailing: SizedBox(
+                            width: isWide ? 260 : 150,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    formatRupiah(product.price),
+                                    textAlign: TextAlign.right,
+                                    style: const TextStyle(
+                                      color: Color(0xFF1769AA),
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                if (widget.session.role == 'ADMIN') ...[
+                                  IconButton(
+                                    tooltip: 'Edit produk',
+                                    onPressed: () =>
+                                        _openProductDialog(context, product: product),
+                                    icon: const Icon(Icons.edit_outlined),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Nonaktifkan produk',
+                                    onPressed: () =>
+                                        _confirmDeleteProduct(context, product),
+                                    icon: const Icon(Icons.delete_outline),
+                                    color: const Color(0xFFB3261E),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStockPage(BuildContext context) {
+    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    final lowCount = stockItems.where((item) => item.isLowStock).length;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(isWide ? 26 : 16, 20, isWide ? 26 : 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Stok',
+                  style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Muat ulang',
+                onPressed: _loadStock,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Pantau stok minimum dan lakukan penyesuaian.',
+            style: TextStyle(color: Colors.blueGrey.shade600),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _metricCard(
+                  'Produk',
+                  '${stockItems.length}',
+                  Icons.inventory_2_outlined,
+                  const Color(0xFF1769AA),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _metricCard(
+                  'Stok rendah',
+                  '$lowCount',
+                  Icons.warning_amber_rounded,
+                  lowCount > 0
+                      ? const Color(0xFFB3261E)
+                      : const Color(0xFF27834A),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Expanded(
+            child: loadingStock
+                ? const Center(child: CircularProgressIndicator())
+                : stockError != null
+                ? _buildPageError(stockError!, _loadStock)
+                : stockItems.isEmpty
+                ? const Center(child: Text('Belum ada data stok.'))
+                : ListView.separated(
+                    itemCount: stockItems.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final item = stockItems[index];
+                      return Card(
+                        child: ListTile(
+                          leading: Icon(
+                            item.isLowStock
+                                ? Icons.warning_amber_rounded
+                                : Icons.inventory_outlined,
+                            color: item.isLowStock
+                                ? const Color(0xFFB3261E)
+                                : const Color(0xFF27834A),
+                          ),
+                          title: Text(
+                            item.name,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          subtitle: Text(
+                            'Minimum ${_formatQuantity(item.minStock)} ${item.unit}',
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    '${_formatQuantity(item.stock)} ${item.unit}',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w900,
+                                      color: item.isLowStock
+                                          ? const Color(0xFFB3261E)
+                                          : const Color(0xFF172B43),
+                                    ),
+                                  ),
+                                  Text(
+                                    item.isLowStock ? 'Stok rendah' : 'Aman',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: item.isLowStock
+                                          ? const Color(0xFFB3261E)
+                                          : const Color(0xFF27834A),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (widget.session.role == 'ADMIN') ...[
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  tooltip: 'Sesuaikan stok',
+                                  onPressed: () =>
+                                      _openStockDialog(context, item),
+                                  icon: const Icon(Icons.tune),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTransactionsPage(BuildContext context) {
+    final isWide = MediaQuery.sizeOf(context).width >= 900;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(isWide ? 26 : 16, 20, isWide ? 26 : 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Transaksi',
+                  style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Muat ulang',
+                onPressed: _loadTransactions,
+                icon: const Icon(Icons.refresh),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Cari dan tinjau riwayat penjualan.',
+            style: TextStyle(color: Colors.blueGrey.shade600),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _metricCard(
+                  'Penjualan hari ini',
+                  formatRupiah(todaySummary.totalSales),
+                  Icons.payments_outlined,
+                  const Color(0xFF27834A),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _metricCard(
+                  'Transaksi',
+                  '${todaySummary.totalTransactions}',
+                  Icons.receipt_long_outlined,
+                  const Color(0xFF1769AA),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Expanded(
+            child: loadingTransactions
+                ? const Center(child: CircularProgressIndicator())
+                : transactionsError != null
+                ? _buildPageError(transactionsError!, _loadTransactions)
+                : transactions.isEmpty
+                ? const Center(child: Text('Belum ada transaksi.'))
+                : ListView.separated(
+                    itemCount: transactions.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final transaction = transactions[index];
+                      final date = transaction.createdAt;
+                      return Card(
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            backgroundColor: Color(0xFFEAF3FB),
+                            child: Icon(
+                              Icons.receipt_long_outlined,
+                              color: Color(0xFF1769AA),
+                            ),
+                          ),
+                          title: Text(
+                            transaction.number,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          subtitle: Text(
+                            '${_paymentLabel(transaction.paymentMethod)}'
+                            '${transaction.cashierName.isEmpty ? '' : ' · ${transaction.cashierName}'}'
+                            '${date == null ? '' : ' · ${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year} ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}'}',
+                          ),
+                          trailing: Text(
+                            formatRupiah(transaction.total),
+                            style: const TextStyle(
+                              color: Color(0xFF172B43),
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _metricCard(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: Colors.blueGrey.shade600,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPageError(String message, Future<void> Function() onRetry) {
     return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.cloud_off_outlined, color: Color(0xFFB3261E)),
+          const SizedBox(height: 8),
+          Text(message, textAlign: TextAlign.center),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: onRetry,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Coba lagi'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openProductDialog(
+    BuildContext context, {
+    PosProduct? product,
+  }) async {
+    final barcodeController = TextEditingController(text: product?.barcode);
+    final nameController = TextEditingController(text: product?.name);
+    final priceController = TextEditingController(
+      text: product == null ? '' : product.price.toStringAsFixed(0),
+    );
+    final stockController = TextEditingController(
+      text: product == null ? '0' : '',
+    );
+    final categoryController = TextEditingController(
+      text: product?.category ?? 'Lainnya',
+    );
+    var isActive = true;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(product == null ? 'Tambah produk' : 'Edit produk'),
+        content: SizedBox(
+          width: 440,
+          child: StatefulBuilder(
+            builder: (context, setDialogState) => SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: barcodeController,
+                    decoration: const InputDecoration(labelText: 'Barcode'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: nameController,
+                    decoration: const InputDecoration(labelText: 'Nama produk'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: priceController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Harga',
+                      prefixText: 'Rp ',
+                    ),
+                  ),
+                  if (product == null) ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: stockController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Stok awal'),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: categoryController,
+                    decoration: const InputDecoration(labelText: 'Kategori'),
+                  ),
+                  if (product != null) ...[
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Produk aktif'),
+                      value: isActive,
+                      onChanged: (value) =>
+                          setDialogState(() => isActive = value),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final name = nameController.text.trim();
+              final barcode = barcodeController.text.trim();
+              final price = double.tryParse(
+                    priceController.text.replaceAll(RegExp(r'[^0-9.]'), ''),
+                  ) ??
+                  0;
+              if (name.isEmpty ||
+                  barcode.isEmpty ||
+                  price <= 0 ||
+                  categoryController.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Lengkapi nama, barcode, kategori, dan harga.'),
+                  ),
+                );
+                return;
+              }
+              try {
+                if (product == null) {
+                  await widget.api.createProduct(
+                    barcode: barcode,
+                    name: name,
+                    price: price,
+                    stock:
+                        double.tryParse(stockController.text.trim()) ?? 0,
+                    category: categoryController.text.trim(),
+                  );
+                } else {
+                  await widget.api.updateProduct(
+                    id: product.id,
+                    barcode: barcode,
+                    name: name,
+                    price: price,
+                    category: categoryController.text.trim(),
+                    isActive: isActive,
+                  );
+                }
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                await _loadProducts();
+              } on Exception catch (error) {
+                if (dialogContext.mounted) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(content: Text(error.toString())),
+                  );
+                }
+              }
+            },
+            child: Text(product == null ? 'Simpan' : 'Perbarui'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteProduct(
+    BuildContext context,
+    PosProduct product,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Nonaktifkan produk?'),
+        content: Text('${product.name} tidak akan tampil di kasir.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFB3261E),
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Nonaktifkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await widget.api.deleteProduct(product.id);
+      await _loadProducts();
+    } on Exception catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString())),
+        );
+      }
+    }
+  }
+
+  Future<void> _openStockDialog(
+    BuildContext context,
+    StockItem item,
+  ) async {
+    var type = 'in';
+    final quantityController = TextEditingController();
+    final noteController = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Sesuaikan stok · ${item.name}'),
+        content: StatefulBuilder(
+          builder: (context, setDialogState) => SizedBox(
+            width: 420,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.construction_outlined, size: 42),
-                const SizedBox(height: 14),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
+                DropdownButtonFormField<String>(
+                  initialValue: type,
+                  decoration: const InputDecoration(labelText: 'Jenis perubahan'),
+                  items: const [
+                    DropdownMenuItem(value: 'in', child: Text('Stok masuk')),
+                    DropdownMenuItem(value: 'out', child: Text('Stok keluar')),
+                    DropdownMenuItem(value: 'adjustment', child: Text('Set jumlah')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => type = value);
+                    }
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: quantityController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: type == 'adjustment'
+                        ? 'Jumlah stok baru'
+                        : 'Jumlah',
+                    suffixText: item.unit,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  descriptions[index],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey.shade600),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: noteController,
+                  decoration: const InputDecoration(
+                    labelText: 'Catatan (opsional)',
+                  ),
                 ),
               ],
             ),
           ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final quantity =
+                  double.tryParse(quantityController.text.trim()) ?? 0;
+              if (quantity <= 0) return;
+              try {
+                await widget.api.adjustStock(
+                  productId: item.productId,
+                  changeType: type,
+                  quantity: quantity,
+                  note: noteController.text,
+                );
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+                await _loadStock();
+              } on Exception catch (error) {
+                if (dialogContext.mounted) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    SnackBar(content: Text(error.toString())),
+                  );
+                }
+              }
+            },
+            child: const Text('Simpan'),
+          ),
+        ],
       ),
     );
   }
@@ -1372,6 +2068,14 @@ String _initials(String name) {
   if (parts.isEmpty) return 'K';
   return parts.take(2).map((part) => part[0].toUpperCase()).join();
 }
+
+String _paymentLabel(String method) => switch (method) {
+  'cash' => 'Tunai',
+  'card' => 'Kartu',
+  'e_wallet' => 'QRIS',
+  'transfer' => 'Transfer',
+  _ => 'Lainnya',
+};
 
 String _formatQuantity(double value) => value % 1 == 0
     ? value.toStringAsFixed(0)

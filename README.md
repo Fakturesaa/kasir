@@ -135,7 +135,9 @@ Validasi terakhir:
 - `flutter build apk --debug` — tidak dapat dijalankan karena Android SDK tidak
   tersedia di lingkungan sebelumnya.
 
-Tab Produk, Stok, dan Transaksi di navigasi Flutter masih berupa placeholder.
+Tab Produk mendukung penambahan, pengubahan, dan penonaktifan produk. Tab Stok
+menampilkan jumlah stok, stok minimum, serta penyesuaian stok untuk admin.
+Tab Transaksi menampilkan ringkasan penjualan hari ini dan riwayat transaksi.
 Pencarian dapat mencocokkan barcode yang diketik, tetapi integrasi perangkat
 barcode scanner belum dibuat. Belum ada sinkronisasi offline.
 
@@ -145,8 +147,7 @@ barcode scanner belum dibuat. Belum ada sinkronisasi offline.
    perubahan stok, serta transaksi tersimpan secara end-to-end.
 2. Build dan uji APK Android pada emulator/perangkat; verifikasi konfigurasi
    `API_BASE_URL`, izin jaringan, dan secure storage.
-3. Implementasikan tab Produk, Stok, dan Transaksi terhadap endpoint backend
-   yang sudah tersedia.
+3. Uji operasi Produk, Stok, dan Transaksi melalui backend/PostgreSQL nyata.
 4. Setelah alur online stabil, sepakati kebutuhan offline sebelum menambahkan
    penyimpanan lokal dan sinkronisasi. Jangan menganggap flow tersebut sudah ada.
 
