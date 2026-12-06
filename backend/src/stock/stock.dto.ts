@@ -15,7 +15,7 @@ export class StockAdjustmentDto {
   change_type!: 'in' | 'out' | 'adjustment';
 
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 3 })
   @Min(0.001)
   quantity!: number;
 

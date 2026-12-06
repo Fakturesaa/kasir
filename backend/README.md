@@ -31,6 +31,10 @@ API tersedia di `http://localhost:3000`; dokumentasi Swagger di `/api/docs`.
 
 Untuk production, bangun dengan `npm run build`, jalankan migrasi `npm run prisma:migrate`, lalu mulai dengan `npm start`. Simpan `.env` di luar source control dan gunakan secret acak terpisah. Atur `CORS_ORIGINS` sebagai daftar origin dipisah koma; gunakan daftar kosong untuk menonaktifkan CORS.
 
+Migrasi database juga menegakkan constraint dasar pada nilai POS: stok dan harga tidak boleh negatif, kuantitas item harus positif, metode pembayaran dan jenis mutasi dibatasi oleh nilai yang digunakan backend, serta log stok harus konsisten dengan perubahan stok sebelumnya dan berikutnya.
+
+CI backend menjalankan PostgreSQL 16, menerapkan seluruh migrasi, menjalankan seed, build, dan unit test replay sinkronisasi. Jalankan pengujian lokal dengan `npm test`; pengujian terhadap PostgreSQL riil memerlukan instance yang dapat diakses serta `DATABASE_URL` yang aman.
+
 ## Endpoint utama
 
 | Method | Path | Fungsi |

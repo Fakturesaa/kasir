@@ -25,13 +25,13 @@ export class TransactionItemDto {
   barcode?: string;
 
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 3 })
   @Min(0.001)
   quantity!: number;
 
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 2 })
   @Min(0)
   unit_price?: number;
 
@@ -41,7 +41,7 @@ export class TransactionItemDto {
 
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 2 })
   subtotal?: number;
 
   @IsOptional()
@@ -72,7 +72,7 @@ export class CreateTransactionDto {
   items!: TransactionItemDto[];
 
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 2 })
   @Min(0)
   payment_amount!: number;
 
@@ -85,7 +85,7 @@ export class CreateTransactionDto {
 
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
+  @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 2 })
   total?: number;
 
   @IsOptional()

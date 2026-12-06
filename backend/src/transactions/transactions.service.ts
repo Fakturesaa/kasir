@@ -203,10 +203,16 @@ export class TransactionsService {
           }
 
           const quantity = new Prisma.Decimal(item.quantity);
+          if (!quantity.isFinite() || quantity.lte(0)) {
+            throw new BadRequestException('Kuantitas item harus bernilai positif');
+          }
           const unitPrice =
             fromSync && item.unit_price !== undefined
               ? new Prisma.Decimal(item.unit_price)
               : product.price;
+          if (!unitPrice.isFinite() || unitPrice.isNegative()) {
+            throw new BadRequestException('Harga item tidak valid');
+          }
           const subtotal = unitPrice.mul(quantity).toDecimalPlaces(2);
           const previousStock = product.stock;
           const changed = await tx.product.updateMany({
@@ -252,6 +258,9 @@ export class TransactionsService {
 
         total = total.toDecimalPlaces(2);
         const paymentAmount = new Prisma.Decimal(input.payment_amount);
+        if (!paymentAmount.isFinite() || paymentAmount.isNegative()) {
+          throw new BadRequestException('Jumlah pembayaran tidak valid');
+        }
         if (paymentAmount.lt(total)) {
           throw new BadRequestException('Jumlah pembayaran kurang dari total transaksi');
         }

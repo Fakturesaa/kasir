@@ -49,6 +49,11 @@ export class StockService {
             : input.change_type === 'out'
               ? amount.negated()
               : amount.minus(previous);
+        if (delta.isZero()) {
+          throw new BadRequestException(
+            'Penyesuaian stok harus mengubah jumlah stok',
+          );
+        }
         if (input.change_type === 'out' && previous.lt(amount)) {
           throw new BadRequestException('Stok tidak mencukupi');
         }

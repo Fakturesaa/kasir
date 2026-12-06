@@ -1,0 +1,105 @@
+{
+  "skills": {
+    "academy-guide": {
+      "computedHash": "cc7e2ace6f4953fc564189865fb5529ba557a322826bbc73f3599d6441ce741f",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "algorithmic-art": {
+      "computedHash": "4a85abfeaa09f2dd2c4b76c85d57b65f61dc10d55c3cca245989cee8897c2be5",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "brand-guidelines": {
+      "computedHash": "10067cdd9be9cd5d97c741fc6e25830135afa0e11cc71e567b75763e26d08799",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "canvas-design": {
+      "computedHash": "1866477474e694f562261008bb6a817e53f027b6347b062fbd1e2ee2eb83f20d",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "claude-api": {
+      "computedHash": "18c413ab21bf4ad8392cef7dd53c50995d913d01a9bf3e36f226ef9f8812a609",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "discernment-nudge": {
+      "computedHash": "c3f503f343e5e32f7c8539e47853ca4d69e0cfdbd294789510c8203ae8f92e1d",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "doc-coauthoring": {
+      "computedHash": "d32facc16a25b47a21a90e79c1e6c072d342a9e41b595b58b86f869ff33ccc26",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "docx": {
+      "computedHash": "20881307726dc87b9a1b0b2f9770ae869c2753081faedb5f89249d89a94e30a2",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "frontend-design": {
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "internal-comms": {
+      "computedHash": "a864e111fed981a514102493dafd2bf426929af06cf35e8943ccbdeb4be65724",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "mcp-builder": {
+      "computedHash": "5a699fa929d99d7e6b1ebe10f13bf960d9ad452b70bd0733efd5d1de9524e285",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "pdf": {
+      "computedHash": "c9c58ce1e1c334d4beb50dfe97aee27aee1d074aed17b3aa1df03b8982028200",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "pptx": {
+      "computedHash": "e3c37c284de3a271a7e135d0cea5ead7cfaf002b83719d72e958963ccc5dd52f",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "skill-creator": {
+      "computedHash": "2d7f889e6ae93c6c27d699856942c336b5b8644537496987d5571043d059b1dc",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "slack-gif-creator": {
+      "computedHash": "25581243f719e75121f9051ec671e810e53375fe648a6362d673d6bfbbe9d479",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "template-skill": {
+      "computedHash": "143ecbef94ad1b41d05d13ed6a1f52a80aef7ae7114d9cfa88a3fdf2f2049754",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "theme-factory": {
+      "computedHash": "f426a07c06316201360be19324f2689c5bd3ab2d1669848c9383c321efa4386f",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "web-artifacts-builder": {
+      "computedHash": "7a081b86fd5068d3ca2c4d9c059956634feff65ccbf1c39c3d34a6e5d0971139",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "webapp-testing": {
+      "computedHash": "48cd9a742a59250edec6db89cf081ef5465f365e2133f6d6c5e29c380b754b7d",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    },
+    "xlsx": {
+      "computedHash": "5100b54957a73ce2cb55933b224a483793f5f71555a181f287f43f94a9c1e149",
+      "source": "../../AppData/Local/Temp/anthropic-skills",
+      "sourceType": "local"
+    }
+  },
+  "version": 2
+}

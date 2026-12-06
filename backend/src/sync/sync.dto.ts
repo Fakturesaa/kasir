@@ -27,7 +27,7 @@ export class SyncStockLogDto {
   change_type!: 'in' | 'out' | 'adjustment';
 
   @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 3 })
   quantity_change!: number;
 
   @IsOptional()

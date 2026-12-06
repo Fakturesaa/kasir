@@ -118,6 +118,7 @@ export class ProductsService {
       where: { id, deletedAt: null },
     });
     if (!current) throw new NotFoundException('Produk tidak ditemukan');
+    this.requireWriteFields(input);
     if (input.stock !== undefined) {
       throw new BadRequestException(
         'Stok hanya dapat diubah melalui endpoint penyesuaian stok',
@@ -209,8 +210,28 @@ export class ProductsService {
   }
 
   private requireCreateFields(input: ProductDto): void {
+    this.requireWriteFields(input);
     if (!input.barcode?.trim() || !input.name?.trim() || input.price === undefined) {
       throw new ConflictException('barcode, name, dan price wajib diisi');
+    }
+  }
+
+  private requireWriteFields(input: ProductDto): void {
+    if (input.barcode !== undefined && !input.barcode.trim()) {
+      throw new BadRequestException('Barcode tidak boleh kosong');
+    }
+    if (input.name !== undefined && !input.name.trim()) {
+      throw new BadRequestException('Nama produk tidak boleh kosong');
+    }
+    for (const [label, value] of [
+      ['price', input.price],
+      ['stock', input.stock],
+      ['cost_price', input.cost_price],
+      ['min_stock', input.min_stock],
+    ] as const) {
+      if (value !== undefined && (!Number.isFinite(value) || value < 0)) {
+        throw new BadRequestException(`${label} harus berupa angka non-negatif`);
+      }
     }
   }
 
